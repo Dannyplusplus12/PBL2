@@ -61,8 +61,9 @@ void BorrowCartDialog::rebuildBookList() {
     ui->bookList->clear();
     const QString filter = ui->searchEdit->text().trimmed();
 
-    for (int i = 0; i < (int)g_lib.books.size(); ++i) {
-        const Book& b = g_lib.books[i];
+    List<int> order = g_lib.getSortedBookIndexes(BookSortBy::Name, true);
+    for (int k = 0; k < order.size(); ++k) {
+        const Book& b = g_lib.books[order[k]];
         const int avail = g_lib.available(b.getId());
         if (avail <= 0)
             continue;

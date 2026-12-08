@@ -18,6 +18,9 @@ ManagementPage::ManagementPage(QWidget* parent)
                       << "Số lượng" << "Còn lại" << "Thể loại");
     ui->booksTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
     ui->booksTable->horizontalHeader()->setSectionResizeMode(5, QHeaderView::Stretch);
+    ui->booksTable->horizontalHeader()->setSectionsClickable(true);
+    ui->booksTable->horizontalHeader()->setSortIndicatorShown(true);
+    ui->booksTable->horizontalHeader()->setSortIndicator(m_bookSortCol, Qt::AscendingOrder);
     ui->booksTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     ui->booksTable->setSelectionBehavior(QAbstractItemView::SelectRows);
     ui->booksTable->verticalHeader()->setVisible(false);
@@ -25,6 +28,9 @@ ManagementPage::ManagementPage(QWidget* parent)
     ui->authorsTable->setColumnCount(2);
     ui->authorsTable->setHorizontalHeaderLabels(QStringList() << "ID" << "Tên tác giả");
     ui->authorsTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
+    ui->authorsTable->horizontalHeader()->setSectionsClickable(true);
+    ui->authorsTable->horizontalHeader()->setSortIndicatorShown(true);
+    ui->authorsTable->horizontalHeader()->setSortIndicator(m_authorSortCol, Qt::AscendingOrder);
     ui->authorsTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     ui->authorsTable->setSelectionBehavior(QAbstractItemView::SelectRows);
     ui->authorsTable->verticalHeader()->setVisible(false);
@@ -32,9 +38,19 @@ ManagementPage::ManagementPage(QWidget* parent)
     ui->genresTable->setColumnCount(2);
     ui->genresTable->setHorizontalHeaderLabels(QStringList() << "ID" << "Tên thể loại");
     ui->genresTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
+    ui->genresTable->horizontalHeader()->setSectionsClickable(true);
+    ui->genresTable->horizontalHeader()->setSortIndicatorShown(true);
+    ui->genresTable->horizontalHeader()->setSortIndicator(m_genreSortCol, Qt::AscendingOrder);
     ui->genresTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     ui->genresTable->setSelectionBehavior(QAbstractItemView::SelectRows);
     ui->genresTable->verticalHeader()->setVisible(false);
+
+    connect(ui->booksTable->horizontalHeader(), &QHeaderView::sectionClicked,
+            this, &ManagementPage::onBookHeaderClicked);
+    connect(ui->authorsTable->horizontalHeader(), &QHeaderView::sectionClicked,
+            this, &ManagementPage::onAuthorHeaderClicked);
+    connect(ui->genresTable->horizontalHeader(), &QHeaderView::sectionClicked,
+            this, &ManagementPage::onGenreHeaderClicked);
 
     connect(ui->searchBookEdit, &QLineEdit::textChanged,
             this, &ManagementPage::onBookSearchChanged);
@@ -65,12 +81,54 @@ void ManagementPage::refresh() {
     refreshGenres();
 }
 
+void ManagementPage::showBooksTab() {
+    ui->tabWidget->setCurrentWidget(ui->booksTab);
+}
+
+void ManagementPage::onBookHeaderClicked(int col) {
+    if (col < 0 || col > 4) return; // cot 5 (The loai) khong sap xep
+    if (m_bookSortCol == col) m_bookSortAsc = !m_bookSortAsc;
+    else { m_bookSortCol = col; m_bookSortAsc = true; }
+
+    ui->booksTable->horizontalHeader()->setSortIndicator(
+        m_bookSortCol, m_bookSortAsc ? Qt::AscendingOrder : Qt::DescendingOrder);
+    refreshBooks();
+}
+
+void ManagementPage::onAuthorHeaderClicked(int col) {
+    if (col < 0 || col > 1) return;
+    if (m_authorSortCol == col) m_authorSortAsc = !m_authorSortAsc;
+    else { m_authorSortCol = col; m_authorSortAsc = true; }
+
+    ui->authorsTable->horizontalHeader()->setSortIndicator(
+        m_authorSortCol, m_authorSortAsc ? Qt::AscendingOrder : Qt::DescendingOrder);
+    refreshAuthors();
+}
+
+void ManagementPage::onGenreHeaderClicked(int col) {
+    if (col < 0 || col > 1) return;
+    if (m_genreSortCol == col) m_genreSortAsc = !m_genreSortAsc;
+    else { m_genreSortCol = col; m_genreSortAsc = true; }
+
+    ui->genresTable->horizontalHeader()->setSortIndicator(
+        m_genreSortCol, m_genreSortAsc ? Qt::AscendingOrder : Qt::DescendingOrder);
+    refreshGenres();
+}
+
 void ManagementPage::refreshBooks() {
     const QString filter = ui->searchBookEdit->text().trimmed();
     ui->booksTable->setRowCount(0);
 
-    for (int i = 0; i < (int)g_lib.books.size(); ++i) {
-        const Book& b = g_lib.books[i];
+    BookSortBy sortBy = BookSortBy::Id;
+    if (m_bookSortCol == 1)      sortBy = BookSortBy::Name;
+    else if (m_bookSortCol == 2) sortBy = BookSortBy::Author;
+    else if (m_bookSortCol == 3) sortBy = BookSortBy::Amount;
+    else if (m_bookSortCol == 4) sortBy = BookSortBy::Available;
+
+    List<int> order = g_lib.getSortedBookIndexes(sortBy, m_bookSortAsc);
+
+    for (int k = 0; k < order.size(); ++k) {
+        const Book& b = g_lib.books[order[k]];
         Author* a = g_lib.findAuthor(b.getAuthorId());
         const QString name = qs(b.getName());
         const QString authorName = a ? qs(a->getName()) : QString("?");
@@ -107,8 +165,11 @@ void ManagementPage::refreshAuthors() {
     const QString filter = ui->searchAuthorEdit->text().trimmed();
     ui->authorsTable->setRowCount(0);
 
-    for (int i = 0; i < (int)g_lib.authors.size(); ++i) {
-        const Author& a = g_lib.authors[i];
+    SimpleSortBy sortBy = (m_authorSortCol == 1) ? SimpleSortBy::Name : SimpleSortBy::Id;
+    List<int> order = g_lib.getSortedAuthorIndexes(sortBy, m_authorSortAsc);
+
+    for (int k = 0; k < order.size(); ++k) {
+        const Author& a = g_lib.authors[order[k]];
         const QString name = qs(a.getName());
         if (!filter.isEmpty() && !name.contains(filter, Qt::CaseInsensitive))
             continue;
@@ -126,8 +187,11 @@ void ManagementPage::refreshGenres() {
     const QString filter = ui->searchGenreEdit->text().trimmed();
     ui->genresTable->setRowCount(0);
 
-    for (int i = 0; i < (int)g_lib.genres.size(); ++i) {
-        const Genre& g = g_lib.genres[i];
+    SimpleSortBy sortBy = (m_genreSortCol == 1) ? SimpleSortBy::Name : SimpleSortBy::Id;
+    List<int> order = g_lib.getSortedGenreIndexes(sortBy, m_genreSortAsc);
+
+    for (int k = 0; k < order.size(); ++k) {
+        const Genre& g = g_lib.genres[order[k]];
         const QString name = qs(g.getName());
         if (!filter.isEmpty() && !name.contains(filter, Qt::CaseInsensitive))
             continue;

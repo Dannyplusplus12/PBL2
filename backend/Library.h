@@ -5,8 +5,16 @@
 #include "Book.h"
 #include "Borrow.h"
 #include "DateUtils.h"
+#include "Sort.h"
 
 using namespace DateUtils;
+
+// Tieu chi sap xep dung chung giua backend va frontend
+enum class SimpleSortBy    { Id, Name };
+enum class BookSortBy      { Id, Name, Author, Amount, Available };
+enum class CustomerSortBy  { Default, Name, Id, Locked };
+enum class BorrowSortBy    { BookName, BorrowDate, DueDate, ReturnDate, Status };
+enum class DashboardSortBy { CustomerName, Phone, Urgency };
 
 // duong dan file du lieu
 const string PATH_AUTHOR   = "Data/Author.dat";
@@ -33,37 +41,40 @@ public:
         customers = Customer::load(PATH_CUSTOMER);
         books     = Book::load(PATH_BOOK);
         borrows   = Borrow::load(PATH_BORROW);
+
+        // Dam bao 5 danh sach luon tang dan theo ID de dung Binary Search O(log n)
+        auto byId = [](const auto& a, const auto& b) { return a.getId() < b.getId(); };
+        SortUtils::mergeSort(authors,   byId);
+        SortUtils::mergeSort(genres,    byId);
+        SortUtils::mergeSort(customers, byId);
+        SortUtils::mergeSort(books,     byId);
+        SortUtils::mergeSort(borrows,   byId);
     }
 
-    // --- tim theo id ---
+    // --- tim theo id bang Binary Search O(log n) ---
     Author* findAuthor(int id) {
-        for (int i = 0; i < (int)authors.size(); i++)
-            if (authors[i].getId() == id) return &authors[i];
-        return NULL;
+        int idx = SortUtils::binarySearchById(authors, id);
+        return idx >= 0 ? &authors[idx] : NULL;
     }
 
     Genre* findGenre(int id) {
-        for (int i = 0; i < (int)genres.size(); i++)
-            if (genres[i].getId() == id) return &genres[i];
-        return NULL;
+        int idx = SortUtils::binarySearchById(genres, id);
+        return idx >= 0 ? &genres[idx] : NULL;
     }
 
     Customer* findCustomer(int id) {
-        for (int i = 0; i < (int)customers.size(); i++)
-            if (customers[i].getId() == id) return &customers[i];
-        return NULL;
+        int idx = SortUtils::binarySearchById(customers, id);
+        return idx >= 0 ? &customers[idx] : NULL;
     }
 
     Book* findBook(int id) {
-        for (int i = 0; i < (int)books.size(); i++)
-            if (books[i].getId() == id) return &books[i];
-        return NULL;
+        int idx = SortUtils::binarySearchById(books, id);
+        return idx >= 0 ? &books[idx] : NULL;
     }
 
     Borrow* findBorrow(int id) {
-        for (int i = 0; i < (int)borrows.size(); i++)
-            if (borrows[i].getId() == id) return &borrows[i];
-        return NULL;
+        int idx = SortUtils::binarySearchById(borrows, id);
+        return idx >= 0 ? &borrows[idx] : NULL;
     }
 
     // so ban con lai
@@ -249,5 +260,208 @@ public:
             if (books[i].getId() != excludeId && books[i].getAuthorId() == authorId && normalize(books[i].getName()) == n)
                 return true;
         return false;
+    }
+
+    // ============================================================
+    // CAC HAM HO TRO & SAP XEP (tra ve List<int> chi so, khong lam xao tron mang goc)
+    // ============================================================
+
+    bool customerHasOverdue(int customerId) {
+        for (int i = 0; i < borrows.size(); i++) {
+            const Borrow& bw = borrows[i];
+            if (bw.getCustomerId() == customerId && !bw.isReturned()
+                && isOverdue(bw.getDueDate()))
+                return true;
+        }
+        return false;
+    }
+
+    // So ngay qua han lon nhat cua khach (0 neu khong co sach qua han)
+    int customerMaxOverdueDays(int customerId) {
+        int maxDays = 0;
+        for (int i = 0; i < borrows.size(); i++) {
+            const Borrow& bw = borrows[i];
+            if (bw.getCustomerId() == customerId && !bw.isReturned()) {
+                int d = overdueDays(bw.getDueDate());
+                if (d > maxDays) maxDays = d;
+            }
+        }
+        return maxDays;
+    }
+
+    // So ngay con lai it nhat cua cac sach dang muon chua qua han
+    int customerMinDaysUntilDue(int customerId) {
+        int minDays = 1000000;
+        for (int i = 0; i < borrows.size(); i++) {
+            const Borrow& bw = borrows[i];
+            if (bw.getCustomerId() == customerId && !bw.isReturned()
+                && !isOverdue(bw.getDueDate())) {
+                int d = daysUntil(bw.getDueDate());
+                if (d < minDays) minDays = d;
+            }
+        }
+        return minDays;
+    }
+
+    // Muc do uu tien trang thai phieu muon: 0 = Qua han, 1 = Dang muon, 2 = Da tra
+    static int borrowStatusRank(const Borrow& bw) {
+        if (bw.isReturned()) return 2;
+        if (isOverdue(bw.getDueDate())) return 0;
+        return 1;
+    }
+
+    // --- 1. Sap xep Sach ---
+    List<int> getSortedBookIndexes(BookSortBy by, bool asc = true) {
+        List<int> idx = SortUtils::makeIndexList(books.size());
+
+        SortUtils::mergeSort(idx, [this, by, asc](int a, int b) {
+            const Book& ba = books[a];
+            const Book& bb = books[b];
+            int diff = 0;
+
+            if (by == BookSortBy::Id) {
+                diff = ba.getId() - bb.getId();
+            } else if (by == BookSortBy::Name) {
+                diff = SortUtils::compareText(ba.getName(), bb.getName());
+            } else if (by == BookSortBy::Author) {
+                Author* aa = findAuthor(ba.getAuthorId());
+                Author* ab = findAuthor(bb.getAuthorId());
+                diff = SortUtils::compareText(aa ? aa->getName() : "", ab ? ab->getName() : "");
+            } else if (by == BookSortBy::Amount) {
+                diff = ba.getAmount() - bb.getAmount();
+            } else if (by == BookSortBy::Available) {
+                diff = available(ba.getId()) - available(bb.getId());
+            }
+
+            if (diff != 0) return SortUtils::applyOrder(diff, asc);
+            return ba.getId() < bb.getId(); // tie-break theo ID
+        });
+        return idx;
+    }
+
+    // --- 2. Sap xep Tac gia ---
+    List<int> getSortedAuthorIndexes(SimpleSortBy by, bool asc = true) {
+        List<int> idx = SortUtils::makeIndexList(authors.size());
+
+        SortUtils::mergeSort(idx, [this, by, asc](int a, int b) {
+            const Author& aa = authors[a];
+            const Author& ab = authors[b];
+            int diff = (by == SimpleSortBy::Id)
+                     ? (aa.getId() - ab.getId())
+                     : SortUtils::compareText(aa.getName(), ab.getName());
+
+            if (diff != 0) return SortUtils::applyOrder(diff, asc);
+            return aa.getId() < ab.getId();
+        });
+        return idx;
+    }
+
+    // --- 3. Sap xep The loai ---
+    List<int> getSortedGenreIndexes(SimpleSortBy by, bool asc = true) {
+        List<int> idx = SortUtils::makeIndexList(genres.size());
+
+        SortUtils::mergeSort(idx, [this, by, asc](int a, int b) {
+            const Genre& ga = genres[a];
+            const Genre& gb = genres[b];
+            int diff = (by == SimpleSortBy::Id)
+                     ? (ga.getId() - gb.getId())
+                     : SortUtils::compareText(ga.getName(), gb.getName());
+
+            if (diff != 0) return SortUtils::applyOrder(diff, asc);
+            return ga.getId() < gb.getId();
+        });
+        return idx;
+    }
+
+    // --- 4. Sap xep Khach hang ---
+    List<int> getSortedCustomerIndexes(CustomerSortBy by, bool asc = true) {
+        List<int> idx = SortUtils::makeIndexList(customers.size());
+
+        SortUtils::mergeSort(idx, [this, by, asc](int a, int b) {
+            const Customer& ca = customers[a];
+            const Customer& cb = customers[b];
+            int diff = 0;
+
+            if (by == CustomerSortBy::Default) {
+                // Uu tien khach qua han len dau, sau do sap theo ten A -> Z
+                int oa = customerHasOverdue(ca.getId()) ? 0 : 1;
+                int ob = customerHasOverdue(cb.getId()) ? 0 : 1;
+                if (oa != ob) return oa < ob;
+                diff = SortUtils::compareText(ca.getName(), cb.getName());
+                if (diff != 0) return diff < 0;
+                return ca.getId() < cb.getId();
+            } else if (by == CustomerSortBy::Name) {
+                diff = SortUtils::compareText(ca.getName(), cb.getName());
+            } else if (by == CustomerSortBy::Id) {
+                diff = ca.getId() - cb.getId();
+            } else if (by == CustomerSortBy::Locked) {
+                diff = (ca.isLocked() ? 1 : 0) - (cb.isLocked() ? 1 : 0);
+            }
+
+            if (diff != 0) return SortUtils::applyOrder(diff, asc);
+            return ca.getId() < cb.getId();
+        });
+        return idx;
+    }
+
+    // --- 5. Sap xep lich su muon cua 1 khach hang ---
+    List<int> getSortedCustomerBorrowIndexes(int customerId, BorrowSortBy by, bool asc = false) {
+        List<int> idx;
+        for (int i = 0; i < borrows.size(); i++) {
+            if (borrows[i].getCustomerId() == customerId)
+                idx.push_back(i);
+        }
+
+        SortUtils::mergeSort(idx, [this, by, asc](int a, int b) {
+            const Borrow& ba = borrows[a];
+            const Borrow& bb = borrows[b];
+            int diff = 0;
+
+            if (by == BorrowSortBy::BookName) {
+                Book* bookA = findBook(ba.getBookId());
+                Book* bookB = findBook(bb.getBookId());
+                diff = SortUtils::compareText(bookA ? bookA->getName() : "",
+                                              bookB ? bookB->getName() : "");
+            } else if (by == BorrowSortBy::BorrowDate) {
+                diff = ba.getBorrowDate().compare(bb.getBorrowDate());
+            } else if (by == BorrowSortBy::DueDate) {
+                diff = ba.getDueDate().compare(bb.getDueDate());
+            } else if (by == BorrowSortBy::ReturnDate) {
+                diff = ba.getReturnDate().compare(bb.getReturnDate());
+            } else if (by == BorrowSortBy::Status) {
+                diff = borrowStatusRank(ba) - borrowStatusRank(bb);
+            }
+
+            if (diff != 0) return SortUtils::applyOrder(diff, asc);
+            return ba.getId() > bb.getId(); // phieu moi hon dung truoc
+        });
+        return idx;
+    }
+
+    // --- 6. Sap xep bang khach qua han / dang muon tren Dashboard ---
+    List<int> getSortedDashboardCustomerIndexes(bool overdueOnly, DashboardSortBy by, bool asc = true) {
+        List<int> idx = SortUtils::makeIndexList(customers.size());
+
+        SortUtils::mergeSort(idx, [this, overdueOnly, by, asc](int a, int b) {
+            const Customer& ca = customers[a];
+            const Customer& cb = customers[b];
+            int diff = 0;
+
+            if (by == DashboardSortBy::CustomerName) {
+                diff = SortUtils::compareText(ca.getName(), cb.getName());
+            } else if (by == DashboardSortBy::Phone) {
+                diff = ca.getPhone().compare(cb.getPhone());
+            } else if (by == DashboardSortBy::Urgency) {
+                if (overdueOnly) {
+                    diff = customerMaxOverdueDays(ca.getId()) - customerMaxOverdueDays(cb.getId());
+                } else {
+                    diff = customerMinDaysUntilDue(ca.getId()) - customerMinDaysUntilDue(cb.getId());
+                }
+            }
+
+            if (diff != 0) return SortUtils::applyOrder(diff, asc);
+            return SortUtils::compareText(ca.getName(), cb.getName()) < 0;
+        });
+        return idx;
     }
 };

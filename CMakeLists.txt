@@ -42,6 +42,7 @@ qt_add_executable(PBL2
     models/Borrow.h
     models/List.h
     backend/Library.h
+    backend/Sort.h
     backend/utils.h
     backend/DateUtils.h
 )

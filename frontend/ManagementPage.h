@@ -11,6 +11,7 @@ public:
     ~ManagementPage() override;
 
     void refresh();
+    void showBooksTab();
 
 private slots:
     void onBookSearchChanged(const QString& text);
@@ -28,8 +29,18 @@ private slots:
     void onEditGenreClicked();
     void onDeleteGenreClicked();
 
+    void onBookHeaderClicked(int col);
+    void onAuthorHeaderClicked(int col);
+    void onGenreHeaderClicked(int col);
+
 private:
     Ui::ManagementPage* ui;
+    int  m_bookSortCol   = 0;
+    bool m_bookSortAsc   = true;
+    int  m_authorSortCol = 0;
+    bool m_authorSortAsc = true;
+    int  m_genreSortCol  = 0;
+    bool m_genreSortAsc  = true;
 
     void refreshBooks();
     void refreshAuthors();

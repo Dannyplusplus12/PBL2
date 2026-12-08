@@ -1,5 +1,6 @@
 #pragma once
 #include <QWidget>
+#include <QComboBox>
 #include "globals.h"
 
 namespace Ui { class BorrowReturnPage; }
@@ -14,6 +15,8 @@ public:
 
 private slots:
     void onSearchTextChanged(const QString& text);
+    void onCustomerSortChanged(int index);
+    void onBorrowHeaderClicked(int col);
     void onCustomerSelected();
     void onAddCustomerClicked();
     void onSaveCustomerClicked();
@@ -25,12 +28,14 @@ private slots:
 
 private:
     Ui::BorrowReturnPage* ui;
-    int m_editingCustomerId = -1;   // -1 = đang thêm mới
-    int m_selectedCustomerId = -1;
+    QComboBox* m_sortCustomerCombo = nullptr;
+    int  m_editingCustomerId  = -1;   // -1 = đang thêm mới
+    int  m_selectedCustomerId = -1;
+    int  m_borrowSortCol      = 1;    // mặc định: cột Ngày mượn
+    bool m_borrowSortAsc      = false;
 
     void rebuildCustomerList();
     void showPlaceholder();
     void showDetail(int customerId);
     void fillCustomerTable(int customerId);
-    bool customerHasOverdue(int customerId) const;
 };

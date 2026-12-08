@@ -20,11 +20,25 @@ MainWindow::MainWindow(QWidget* parent)
     connect(ui->navList, &QListWidget::currentRowChanged,
             this, &MainWindow::onNavChanged);
 
+    connect(m_dashboard, &DashboardPage::booksClicked,
+            this, &MainWindow::onDashboardBooksClicked);
+    connect(m_dashboard, &DashboardPage::customersClicked,
+            this, &MainWindow::onDashboardCustomersClicked);
+
     ui->navList->setCurrentRow(0);
 }
 
 MainWindow::~MainWindow() {
     delete ui;
+}
+
+void MainWindow::onDashboardBooksClicked() {
+    ui->navList->setCurrentRow(2);
+    m_manage->showBooksTab();
+}
+
+void MainWindow::onDashboardCustomersClicked() {
+    ui->navList->setCurrentRow(1);
 }
 
 void MainWindow::onNavChanged(int row) {

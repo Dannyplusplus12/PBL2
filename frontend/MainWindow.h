@@ -16,6 +16,8 @@ public:
 
 private slots:
     void onNavChanged(int row);
+    void onDashboardBooksClicked();
+    void onDashboardCustomersClicked();
 
 private:
     Ui::MainWindow* ui;

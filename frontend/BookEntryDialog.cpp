@@ -37,23 +37,27 @@ BookEntryDialog::~BookEntryDialog() {
 
 void BookEntryDialog::populateAuthors() {
     ui->authorCombo->clear();
-    for (int i = 0; i < (int)g_lib.authors.size(); ++i)
-        ui->authorCombo->addItem(qs(g_lib.authors[i].getName()),
-                                 g_lib.authors[i].getId());
+    List<int> order = g_lib.getSortedAuthorIndexes(SimpleSortBy::Name, true);
+    for (int k = 0; k < order.size(); ++k) {
+        const Author& a = g_lib.authors[order[k]];
+        ui->authorCombo->addItem(qs(a.getName()), a.getId());
+    }
     if (ui->authorCombo->count() == 0)
         ui->authorCombo->addItem("(Chưa có tác giả)", -1);
 }
 
 void BookEntryDialog::populateGenres(const List<int>& selected) {
     ui->genreList->clear();
-    for (int i = 0; i < (int)g_lib.genres.size(); ++i) {
-        QListWidgetItem* item = new QListWidgetItem(qs(g_lib.genres[i].getName()));
+    List<int> order = g_lib.getSortedGenreIndexes(SimpleSortBy::Name, true);
+    for (int k = 0; k < order.size(); ++k) {
+        const Genre& g = g_lib.genres[order[k]];
+        QListWidgetItem* item = new QListWidgetItem(qs(g.getName()));
         item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
-        item->setData(Qt::UserRole, g_lib.genres[i].getId());
+        item->setData(Qt::UserRole, g.getId());
 
         bool checked = false;
         for (int j = 0; j < (int)selected.size(); ++j)
-            if (selected[j] == g_lib.genres[i].getId()) { checked = true; break; }
+            if (selected[j] == g.getId()) { checked = true; break; }
         item->setCheckState(checked ? Qt::Checked : Qt::Unchecked);
         ui->genreList->addItem(item);
     }

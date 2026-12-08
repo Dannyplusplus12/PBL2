@@ -7,12 +7,20 @@ DashboardPage::DashboardPage(QWidget* parent)
 
     ui->pageTitle->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
 
+    ui->cardBooks->installEventFilter(this);
+    ui->cardCustomers->installEventFilter(this);
     ui->cardOverdue->installEventFilter(this);
     ui->cardBorrowing->installEventFilter(this);
+    ui->cardBooksTitle->setAttribute(Qt::WA_TransparentForMouseEvents);
+    ui->cardBooksValue->setAttribute(Qt::WA_TransparentForMouseEvents);
+    ui->cardCustomersTitle->setAttribute(Qt::WA_TransparentForMouseEvents);
+    ui->cardCustomersValue->setAttribute(Qt::WA_TransparentForMouseEvents);
     ui->cardOverdueTitle->setAttribute(Qt::WA_TransparentForMouseEvents);
     ui->cardOverdueValue->setAttribute(Qt::WA_TransparentForMouseEvents);
     ui->cardBorrowingTitle->setAttribute(Qt::WA_TransparentForMouseEvents);
     ui->cardBorrowingValue->setAttribute(Qt::WA_TransparentForMouseEvents);
+    ui->cardBooks->setCursor(Qt::PointingHandCursor);
+    ui->cardCustomers->setCursor(Qt::PointingHandCursor);
     ui->cardBorrowing->setCursor(Qt::PointingHandCursor);
     ui->cardOverdue->setCursor(Qt::PointingHandCursor);
 
@@ -21,8 +29,13 @@ DashboardPage::DashboardPage(QWidget* parent)
     ui->overdueTable->setHorizontalHeaderLabels(
         QStringList() << "Khách hàng" << "Số điện thoại" << "Sách quá hạn");
     ui->overdueTable->horizontalHeader()->setStretchLastSection(true);
+    ui->overdueTable->horizontalHeader()->setSectionsClickable(true);
+    ui->overdueTable->horizontalHeader()->setSortIndicatorShown(true);
     ui->overdueTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     ui->overdueTable->setSelectionBehavior(QAbstractItemView::SelectRows);
+
+    connect(ui->overdueTable->horizontalHeader(), &QHeaderView::sectionClicked,
+            this, &DashboardPage::onTableHeaderClicked);
 }
 
 DashboardPage::~DashboardPage() {
@@ -40,6 +53,8 @@ void DashboardPage::onBorrowingClicked() {
     } else {
         m_detailsVisible = true;
         m_showingOverdue = false;
+        m_sortCol = 2;
+        m_sortAsc = true;  // dang muon: con it ngay nhat len dau
     }
     ui->overdueSection->setVisible(m_detailsVisible);
     if (m_detailsVisible)
@@ -52,13 +67,33 @@ void DashboardPage::onOverdueClicked() {
     } else {
         m_detailsVisible = true;
         m_showingOverdue = true;
+        m_sortCol = 2;
+        m_sortAsc = false; // qua han: qua nhieu ngay nhat len dau
     }
     ui->overdueSection->setVisible(m_detailsVisible);
     if (m_detailsVisible)
         refreshBorrowTable();
 }
 
+void DashboardPage::onTableHeaderClicked(int col) {
+    if (col < 0 || col > 2) return;
+    if (m_sortCol == col) m_sortAsc = !m_sortAsc;
+    else {
+        m_sortCol = col;
+        m_sortAsc = (col == 2 && m_showingOverdue) ? false : true;
+    }
+    refreshBorrowTable();
+}
+
 bool DashboardPage::eventFilter(QObject* watched, QEvent* event) {
+    if (watched == ui->cardBooks && event->type() == QEvent::MouseButtonPress) {
+        emit booksClicked();
+        return true;
+    }
+    if (watched == ui->cardCustomers && event->type() == QEvent::MouseButtonPress) {
+        emit customersClicked();
+        return true;
+    }
     if (watched == ui->cardBorrowing && event->type() == QEvent::MouseButtonPress) {
         onBorrowingClicked();
         return true;
@@ -97,8 +132,17 @@ void DashboardPage::refreshBorrowTable() {
     ui->overdueTable->setHorizontalHeaderLabels(
         QStringList() << "Khách hàng" << "Số điện thoại"
                       << (overdueOnly ? "Sách quá hạn" : "Sách đang mượn"));
+    ui->overdueTable->horizontalHeader()->setSortIndicator(
+        m_sortCol, m_sortAsc ? Qt::AscendingOrder : Qt::DescendingOrder);
 
-    for (int ci = 0; ci < (int)g_lib.customers.size(); ++ci) {
+    DashboardSortBy sortBy = DashboardSortBy::Urgency;
+    if (m_sortCol == 0)      sortBy = DashboardSortBy::CustomerName;
+    else if (m_sortCol == 1) sortBy = DashboardSortBy::Phone;
+
+    List<int> order = g_lib.getSortedDashboardCustomerIndexes(overdueOnly, sortBy, m_sortAsc);
+
+    for (int k = 0; k < order.size(); ++k) {
+        const int ci = order[k];
         const int cid = g_lib.customers[ci].getId();
         QStringList books;
 
