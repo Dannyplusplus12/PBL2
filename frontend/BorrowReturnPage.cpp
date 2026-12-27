@@ -119,7 +119,7 @@ void BorrowReturnPage::rebuildCustomerList() {
 
     ui->customerList->clear();
     for (int k = 0; k < order.size(); ++k) {
-        const Customer& c = g_lib.customers[order[k]];
+        const Customer& c = g_lib.getCustomers()[order[k]];
         const QString name = qs(c.getName());
         const QString phone = qs(c.getPhone());
 
@@ -191,7 +191,7 @@ void BorrowReturnPage::fillCustomerTable(int customerId) {
         customerId, sortBy, m_borrowSortAsc);
 
     for (int k = 0; k < borrowIndexes.size(); ++k) {
-        const Borrow& bw = g_lib.borrows[borrowIndexes[k]];
+        const Borrow& bw = g_lib.getBorrows()[borrowIndexes[k]];
         Book* b = g_lib.findBook(bw.getBookId());
 
         const int row = ui->borrowTable->rowCount();
@@ -289,23 +289,10 @@ void BorrowReturnPage::onSaveCustomerClicked() {
     }
 
     if (m_editingCustomerId == -1) {
-        Customer c;
-        c.setId(nextId(g_lib.customers));
-        c.setName(ss(name));
-        c.setPhone(ss(phone));
-        c.setAddress(ss(address));
-        c.setLock(false);
-        g_lib.customers.push_back(c);
-        Customer::save(PATH_CUSTOMER, g_lib.customers);
-        m_selectedCustomerId = c.getId();
+        m_selectedCustomerId = g_lib.addCustomer(ss(name), ss(phone), ss(address));
     } else {
-        Customer* c = g_lib.findCustomer(m_editingCustomerId);
-        if (!c)
+        if (!g_lib.updateCustomer(m_editingCustomerId, ss(name), ss(phone), ss(address)))
             return;
-        c->setName(ss(name));
-        c->setPhone(ss(phone));
-        c->setAddress(ss(address));
-        Customer::save(PATH_CUSTOMER, g_lib.customers);
         m_selectedCustomerId = m_editingCustomerId;
     }
 

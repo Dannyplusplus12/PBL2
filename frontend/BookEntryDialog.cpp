@@ -39,7 +39,7 @@ void BookEntryDialog::populateAuthors() {
     ui->authorCombo->clear();
     List<int> order = g_lib.getSortedAuthorIndexes(SimpleSortBy::Name, true);
     for (int k = 0; k < order.size(); ++k) {
-        const Author& a = g_lib.authors[order[k]];
+        const Author& a = g_lib.getAuthors()[order[k]];
         ui->authorCombo->addItem(qs(a.getName()), a.getId());
     }
     if (ui->authorCombo->count() == 0)
@@ -50,7 +50,7 @@ void BookEntryDialog::populateGenres(const List<int>& selected) {
     ui->genreList->clear();
     List<int> order = g_lib.getSortedGenreIndexes(SimpleSortBy::Name, true);
     for (int k = 0; k < order.size(); ++k) {
-        const Genre& g = g_lib.genres[order[k]];
+        const Genre& g = g_lib.getGenres()[order[k]];
         QListWidgetItem* item = new QListWidgetItem(qs(g.getName()));
         item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
         item->setData(Qt::UserRole, g.getId());
@@ -75,9 +75,10 @@ List<int> BookEntryDialog::selectedGenres() const {
 
 bool BookEntryDialog::findBookByName(const std::string& name, int* outId) const {
     const std::string n = normalize(name);
-    for (int i = 0; i < (int)g_lib.books.size(); ++i) {
-        if (normalize(g_lib.books[i].getName()) == n) {
-            *outId = g_lib.books[i].getId();
+    const List<Book>& books = g_lib.getBooks();
+    for (int i = 0; i < (int)books.size(); ++i) {
+        if (normalize(books[i].getName()) == n) {
+            *outId = books[i].getId();
             return true;
         }
     }
@@ -164,18 +165,12 @@ void BookEntryDialog::accept() {
         if (authorId < 0)  { QMessageBox::warning(this, "Lỗi", "Vui lòng chọn tác giả."); return; }
         if (amount <= 0)   { QMessageBox::warning(this, "Lỗi", "Số lượng phải lớn hơn 0."); return; }
 
-        Book* b = g_lib.findBook(m_editBookId);
-        if (!b)
+        if (!g_lib.findBook(m_editBookId))
             return;
-        if (g_lib.bookExists(name, authorId, m_editBookId)) {
+        if (!g_lib.updateBook(m_editBookId, name, authorId, amount, genres)) {
             QMessageBox::warning(this, "Lỗi", "Sách này đã tồn tại (cùng tên + cùng tác giả).");
             return;
         }
-        b->setName(name);
-        b->setAuthorId(authorId);
-        b->setAmount(amount);
-        b->setGenreIds(genres);
-        Book::save(PATH_BOOK, g_lib.books);
         QDialog::accept();
         return;
     }
@@ -186,17 +181,7 @@ void BookEntryDialog::accept() {
     if (amount <= 0)   { QMessageBox::warning(this, "Lỗi", "Số lượng phải lớn hơn 0."); return; }
 
     auto createNew = [&]() -> bool {
-        if (g_lib.bookExists(name, authorId))
-            return false;
-        Book b;
-        b.setId(nextId(g_lib.books));
-        b.setName(name);
-        b.setAuthorId(authorId);
-        b.setAmount(amount);
-        b.setGenreIds(genres);
-        g_lib.books.push_back(b);
-        Book::save(PATH_BOOK, g_lib.books);
-        return true;
+        return g_lib.addBook(name, authorId, amount, genres);
     };
 
     // kiểm tra lại tên ngay tại thời điểm OK
@@ -225,8 +210,7 @@ void BookEntryDialog::accept() {
 
     if (sameAuthor && sameGen) {
         // không thay đổi thông tin -> chỉ thêm số lượng
-        found->setAmount(found->getAmount() + amount);
-        Book::save(PATH_BOOK, g_lib.books);
+        g_lib.addBookAmount(foundId, amount);
         QDialog::accept();
         return;
     }
@@ -242,8 +226,7 @@ void BookEntryDialog::accept() {
 
     if (box.clickedButton() == addBtn) {
         // thêm vào sách cũ, giữ nguyên thông tin sách cũ trong data
-        found->setAmount(found->getAmount() + amount);
-        Book::save(PATH_BOOK, g_lib.books);
+        g_lib.addBookAmount(foundId, amount);
         QDialog::accept();
     } else if (box.clickedButton() == createBtn) {
         if (!createNew())

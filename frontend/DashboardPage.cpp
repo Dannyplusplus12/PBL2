@@ -106,16 +106,17 @@ bool DashboardPage::eventFilter(QObject* watched, QEvent* event) {
 }
 
 void DashboardPage::refreshCards() {
-    const int totalBooks     = (int)g_lib.books.size();
-    const int totalCustomers = (int)g_lib.customers.size();
+    const int totalBooks     = (int)g_lib.getBooks().size();
+    const int totalCustomers = (int)g_lib.getCustomers().size();
 
     int active  = 0;
     int overdue = 0;
-    for (int i = 0; i < (int)g_lib.borrows.size(); ++i) {
-        if (g_lib.borrows[i].isReturned())
+    const List<Borrow>& borrows = g_lib.getBorrows();
+    for (int i = 0; i < (int)borrows.size(); ++i) {
+        if (borrows[i].isReturned())
             continue;
         ++active;
-        if (isOverdue(g_lib.borrows[i].getDueDate()))
+        if (isOverdue(borrows[i].getDueDate()))
             ++overdue;
     }
 
@@ -141,13 +142,16 @@ void DashboardPage::refreshBorrowTable() {
 
     List<int> order = g_lib.getSortedDashboardCustomerIndexes(overdueOnly, sortBy, m_sortAsc);
 
+    const List<Customer>& customers = g_lib.getCustomers();
+    const List<Borrow>& borrows = g_lib.getBorrows();
+
     for (int k = 0; k < order.size(); ++k) {
         const int ci = order[k];
-        const int cid = g_lib.customers[ci].getId();
+        const int cid = customers[ci].getId();
         QStringList books;
 
-        for (int bi = 0; bi < (int)g_lib.borrows.size(); ++bi) {
-            const Borrow& bw = g_lib.borrows[bi];
+        for (int bi = 0; bi < (int)borrows.size(); ++bi) {
+            const Borrow& bw = borrows[bi];
             if (bw.getCustomerId() != cid || bw.isReturned())
                 continue;
             if (overdueOnly != isOverdue(bw.getDueDate()))
@@ -169,8 +173,8 @@ void DashboardPage::refreshBorrowTable() {
 
         const int row = ui->overdueTable->rowCount();
         ui->overdueTable->insertRow(row);
-        ui->overdueTable->setItem(row, 0, new QTableWidgetItem(qs(g_lib.customers[ci].getName())));
-        ui->overdueTable->setItem(row, 1, new QTableWidgetItem(qs(g_lib.customers[ci].getPhone())));
+        ui->overdueTable->setItem(row, 0, new QTableWidgetItem(qs(customers[ci].getName())));
+        ui->overdueTable->setItem(row, 1, new QTableWidgetItem(qs(customers[ci].getPhone())));
         ui->overdueTable->setItem(row, 2, new QTableWidgetItem(books.join(";  ")));
     }
 }

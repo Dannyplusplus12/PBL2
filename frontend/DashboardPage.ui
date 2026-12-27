@@ -59,7 +59,7 @@
         <item>
          <widget class="QLabel" name="cardBooksTitle">
           <property name="text">
-           <string>Tổng số sách</string>
+           <string>Số sách</string>
           </property>
          </widget>
         </item>

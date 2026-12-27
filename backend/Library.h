@@ -24,15 +24,23 @@ const string PATH_BOOK     = "Data/Book.dat";
 const string PATH_BORROW   = "Data/Borrow.dat";
 
 class Library {
-public:
-    static constexpr int maxBorrowCopies = 5;
-    static constexpr int maxBorrowDays = 30;
-
+private:
     List<Author>   authors;
     List<Genre>    genres;
     List<Customer> customers;
     List<Book>     books;
     List<Borrow>   borrows;
+
+public:
+    static constexpr int maxBorrowCopies = 5;
+    static constexpr int maxBorrowDays = 30;
+
+    // --- getter chi doc (khong cho ben ngoai sua truc tiep danh sach) ---
+    const List<Author>&   getAuthors()   const { return authors;   }
+    const List<Genre>&    getGenres()    const { return genres;    }
+    const List<Customer>& getCustomers() const { return customers; }
+    const List<Book>&     getBooks()     const { return books;     }
+    const List<Borrow>&   getBorrows()   const { return borrows;   }
 
     // --- load ---
     void load() {
@@ -178,6 +186,98 @@ public:
         b->setDueDate(addDays(b->getDueDate(), extraDay));
         b->setRenewCount(b->getRenewCount() + 1);
         Borrow::save(PATH_BORROW, borrows);
+        return true;
+    }
+
+    // --- them / cap nhat qua backend de giu tinh toan ven & luu file ---
+    bool addAuthor(const string& name) {
+        if (name.empty() || authorExists(name)) return false;
+        Author a;
+        a.setId(nextId(authors));
+        a.setName(name);
+        authors.push_back(a);
+        Author::save(PATH_AUTHOR, authors);
+        return true;
+    }
+
+    bool updateAuthor(int id, const string& name) {
+        Author* a = findAuthor(id);
+        if (!a || name.empty() || authorExists(name, id)) return false;
+        a->setName(name);
+        Author::save(PATH_AUTHOR, authors);
+        return true;
+    }
+
+    bool addGenre(const string& name) {
+        if (name.empty() || genreExists(name)) return false;
+        Genre g;
+        g.setId(nextId(genres));
+        g.setName(name);
+        genres.push_back(g);
+        Genre::save(PATH_GENRE, genres);
+        return true;
+    }
+
+    bool updateGenre(int id, const string& name) {
+        Genre* g = findGenre(id);
+        if (!g || name.empty() || genreExists(name, id)) return false;
+        g->setName(name);
+        Genre::save(PATH_GENRE, genres);
+        return true;
+    }
+
+    int addCustomer(const string& name, const string& phone, const string& address) {
+        if (name.empty()) return -1;
+        Customer c;
+        c.setId(nextId(customers));
+        c.setName(name);
+        c.setPhone(phone);
+        c.setAddress(address);
+        c.setLock(false);
+        customers.push_back(c);
+        Customer::save(PATH_CUSTOMER, customers);
+        return c.getId();
+    }
+
+    bool updateCustomer(int id, const string& name, const string& phone, const string& address) {
+        Customer* c = findCustomer(id);
+        if (!c || name.empty()) return false;
+        c->setName(name);
+        c->setPhone(phone);
+        c->setAddress(address);
+        Customer::save(PATH_CUSTOMER, customers);
+        return true;
+    }
+
+    bool addBook(const string& name, int authorId, int amount, const List<int>& genreIds) {
+        if (name.empty() || authorId < 0 || amount <= 0 || bookExists(name, authorId)) return false;
+        Book b;
+        b.setId(nextId(books));
+        b.setName(name);
+        b.setAuthorId(authorId);
+        b.setAmount(amount);
+        b.setGenreIds(genreIds);
+        books.push_back(b);
+        Book::save(PATH_BOOK, books);
+        return true;
+    }
+
+    bool updateBook(int id, const string& name, int authorId, int amount, const List<int>& genreIds) {
+        Book* b = findBook(id);
+        if (!b || name.empty() || authorId < 0 || amount <= 0 || bookExists(name, authorId, id)) return false;
+        b->setName(name);
+        b->setAuthorId(authorId);
+        b->setAmount(amount);
+        b->setGenreIds(genreIds);
+        Book::save(PATH_BOOK, books);
+        return true;
+    }
+
+    bool addBookAmount(int id, int extraAmount) {
+        Book* b = findBook(id);
+        if (!b || extraAmount <= 0) return false;
+        b->setAmount(b->getAmount() + extraAmount);
+        Book::save(PATH_BOOK, books);
         return true;
     }
 

@@ -63,7 +63,7 @@ void BorrowCartDialog::rebuildBookList() {
 
     List<int> order = g_lib.getSortedBookIndexes(BookSortBy::Name, true);
     for (int k = 0; k < order.size(); ++k) {
-        const Book& b = g_lib.books[order[k]];
+        const Book& b = g_lib.getBooks()[order[k]];
         const int avail = g_lib.available(b.getId());
         if (avail <= 0)
             continue;
@@ -204,9 +204,10 @@ int BorrowCartDialog::cartTotalCopies() const {
 
 int BorrowCartDialog::currentActiveCopies() const {
     int n = 0;
-    for (int i = 0; i < (int)g_lib.borrows.size(); ++i)
-        if (g_lib.borrows[i].getCustomerId() == m_customerId
-            && !g_lib.borrows[i].isReturned())
+    const List<Borrow>& borrows = g_lib.getBorrows();
+    for (int i = 0; i < (int)borrows.size(); ++i)
+        if (borrows[i].getCustomerId() == m_customerId
+            && !borrows[i].isReturned())
             ++n;
     return n;
 }

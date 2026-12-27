@@ -66,8 +66,9 @@ int main(int argc, char* argv[]) {
     g_lib.load();
 
     // Tự khóa các khách quá hạn > 5 ngày (giống bản console)
-    for (int i = 0; i < (int)g_lib.customers.size(); ++i)
-        g_lib.lockOverdue(g_lib.customers[i].getId());
+    const List<Customer>& customers = g_lib.getCustomers();
+    for (int i = 0; i < (int)customers.size(); ++i)
+        g_lib.lockOverdue(customers[i].getId());
 
     // Nạp stylesheet
     QFile f(":/styles.qss");

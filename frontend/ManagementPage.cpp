@@ -128,7 +128,7 @@ void ManagementPage::refreshBooks() {
     List<int> order = g_lib.getSortedBookIndexes(sortBy, m_bookSortAsc);
 
     for (int k = 0; k < order.size(); ++k) {
-        const Book& b = g_lib.books[order[k]];
+        const Book& b = g_lib.getBooks()[order[k]];
         Author* a = g_lib.findAuthor(b.getAuthorId());
         const QString name = qs(b.getName());
         const QString authorName = a ? qs(a->getName()) : QString("?");
@@ -169,7 +169,7 @@ void ManagementPage::refreshAuthors() {
     List<int> order = g_lib.getSortedAuthorIndexes(sortBy, m_authorSortAsc);
 
     for (int k = 0; k < order.size(); ++k) {
-        const Author& a = g_lib.authors[order[k]];
+        const Author& a = g_lib.getAuthors()[order[k]];
         const QString name = qs(a.getName());
         if (!filter.isEmpty() && !name.contains(filter, Qt::CaseInsensitive))
             continue;
@@ -191,7 +191,7 @@ void ManagementPage::refreshGenres() {
     List<int> order = g_lib.getSortedGenreIndexes(sortBy, m_genreSortAsc);
 
     for (int k = 0; k < order.size(); ++k) {
-        const Genre& g = g_lib.genres[order[k]];
+        const Genre& g = g_lib.getGenres()[order[k]];
         const QString name = qs(g.getName());
         if (!filter.isEmpty() && !name.contains(filter, Qt::CaseInsensitive))
             continue;
@@ -275,15 +275,10 @@ void ManagementPage::onAddAuthorClicked() {
         QMessageBox::warning(this, "Lỗi", "Tên không được để trống.");
         return;
     }
-    if (g_lib.authorExists(n)) {
+    if (!g_lib.addAuthor(n)) {
         QMessageBox::warning(this, "Lỗi", "Tác giả này đã tồn tại.");
         return;
     }
-    Author a;
-    a.setId(nextId(g_lib.authors));
-    a.setName(n);
-    g_lib.authors.push_back(a);
-    Author::save(PATH_AUTHOR, g_lib.authors);
     refreshAuthors();
 }
 
@@ -304,12 +299,10 @@ void ManagementPage::onEditAuthorClicked() {
         QMessageBox::warning(this, "Lỗi", "Tên không được để trống.");
         return;
     }
-    if (g_lib.authorExists(n, id)) {
+    if (!g_lib.updateAuthor(id, n)) {
         QMessageBox::warning(this, "Lỗi", "Tác giả này đã tồn tại.");
         return;
     }
-    a->setName(n);
-    Author::save(PATH_AUTHOR, g_lib.authors);
     refreshAuthors();
 }
 
@@ -341,15 +334,10 @@ void ManagementPage::onAddGenreClicked() {
         QMessageBox::warning(this, "Lỗi", "Tên không được để trống.");
         return;
     }
-    if (g_lib.genreExists(n)) {
+    if (!g_lib.addGenre(n)) {
         QMessageBox::warning(this, "Lỗi", "Thể loại này đã tồn tại.");
         return;
     }
-    Genre g;
-    g.setId(nextId(g_lib.genres));
-    g.setName(n);
-    g_lib.genres.push_back(g);
-    Genre::save(PATH_GENRE, g_lib.genres);
     refreshGenres();
 }
 
@@ -370,12 +358,10 @@ void ManagementPage::onEditGenreClicked() {
         QMessageBox::warning(this, "Lỗi", "Tên không được để trống.");
         return;
     }
-    if (g_lib.genreExists(n, id)) {
+    if (!g_lib.updateGenre(id, n)) {
         QMessageBox::warning(this, "Lỗi", "Thể loại này đã tồn tại.");
         return;
     }
-    g->setName(n);
-    Genre::save(PATH_GENRE, g_lib.genres);
     refreshGenres();
 }
 
